@@ -10,7 +10,7 @@ import { cwd, defaultUserName } from '../common/runtime-constants.js'
 import { safeDecrypt, safeEncrypt } from './safe-storage.js'
 
 const originalFlush = nedbStorage.flushToStorage
-const encryptedTables = new Set(['bookmarks', 'profiles', 'data', 'history', 'terminalCommandHistory', 'aiChatHistory'])
+const encryptedTables = new Set(['bookmarks', 'profiles', 'data', 'history', 'terminalCommandHistory', 'aiChatHistory', 'aiConfigs'])
 const encryptedDataId = 'userConfig'
 const encryptedPrefix = 'enc:'
 
@@ -34,6 +34,7 @@ export const tables = [
   'history',
   'terminalCommandHistory',
   'aiChatHistory',
+  'aiConfigs',
   'autoRunWidgets'
 ]
 

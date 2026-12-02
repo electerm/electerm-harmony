@@ -43,18 +43,30 @@ const ROOT = path.resolve(__dirname, '..', '..') // build-src/web -> repo root
 process.chdir(ROOT)
 
 const OUT_DIR = path.resolve(ROOT, 'entry/src/main/resources/resfile/electerm')
-const VERSION = JSON.parse(
+const ROOT_PKG = JSON.parse(
   fs.readFileSync(path.resolve(ROOT, 'package.json'), 'utf8')
-).version
+)
+const VERSION = ROOT_PKG.version
 
 // The package.json the node project carries on the device. The server reads it
 // as `packInfo`, so the build-time homepage must embed the same object — not
 // this repo's package.json, which runtime-constants would otherwise pick up.
 const NODE_PKG = {
-  name: 'electerm-web',
+  name: 'electerm',
   version: VERSION,
   private: true,
-  type: 'module'
+  type: 'module',
+  description: ROOT_PKG.description,
+  homepage: ROOT_PKG.homepage,
+  languageRepo: ROOT_PKG.languageRepo,
+  privacyNoticeLink: ROOT_PKG.privacyNoticeLink,
+  knownIssuesLink: ROOT_PKG.knownIssuesLink,
+  sponsorLink: ROOT_PKG.sponsorLink,
+  author: ROOT_PKG.author,
+  bugs: ROOT_PKG.bugs,
+  releases: ROOT_PKG.releases,
+  dependencies: ROOT_PKG.dependencies,
+  devDependencies: ROOT_PKG.devDependencies
 }
 
 function copyDir (from, to) {
