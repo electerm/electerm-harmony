@@ -209,6 +209,18 @@ ohos.sdk.dir=${OHOS_SDK_HOME}
 LOCPROP
 echo "    Created local.properties"
 
+# DevEco Studio 26+ takes a bare api version ("26.0.0") and rejects both the
+# old "X.Y.Z(NN)" form and an explicit compileSdkVersion, using the IDE's
+# built-in SDK instead. Local emulator builds set COMPILE_SDK_OMIT=1; CI
+# (command line tools, 5.x SDK) keeps the old explicit form.
+if [ "${COMPILE_SDK_OMIT:-0}" = "1" ]; then
+  SDK_VERSION_LINES="        \"compatibleSdkVersion\": \"${SDK_VERSION:-26.0.0}\","
+  echo "    using bare compatibleSdkVersion=${SDK_VERSION:-26.0.0}, no compileSdkVersion (COMPILE_SDK_OMIT=1)"
+else
+  SDK_VERSION_LINES="        \"compatibleSdkVersion\": \"${COMPILE_SDK_VERSION}\",
+        \"compileSdkVersion\": \"${COMPILE_SDK_VERSION}\","
+fi
+
 cat > "${BUILD_PROFILE}" <<EOF
 {
   "app": {
@@ -216,8 +228,7 @@ cat > "${BUILD_PROFILE}" <<EOF
     "products": [
       {
         "name": "default",
-        "compatibleSdkVersion": "${COMPILE_SDK_VERSION}",
-        "compileSdkVersion": "${COMPILE_SDK_VERSION}",
+${SDK_VERSION_LINES}
         "runtimeOS": "HarmonyOS",
         "buildOption": {
           "nativeLib": {
