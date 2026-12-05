@@ -22,6 +22,7 @@
 - [electerm online](https://cloud.electerm.org): Public free online electerm app
 - [electerm demo](https://demo.electerm.org): Online demo of electerm
 - [electerm AI](https://ai.electerm.org): Free AI for electerm users
+- [Electerm documentation](https://docs.electerm.org)
 - [electerm theme](https://theme.electerm.org): Create/share theme site with live preview and AI creation
 - [electerm Android](https://github.com/electerm/electerm-android): electerm for Android
 - [electerm iOS](https://github.com/electerm/electerm-ios): electerm for iOS
