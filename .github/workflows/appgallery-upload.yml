@@ -1,0 +1,50 @@
+name: Upload HarmonyOS build to AppGallery Connect
+
+on:
+  workflow_run:
+    workflows: ['Build HarmonyOS Web APP (ArkWeb + on-device Node.js)']
+    branches: [build]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  upload:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          pattern: electerm-harmony-arm64-*.app
+          path: ${{ runner.temp }}/appgallery
+          merge-multiple: true
+
+      - name: Attach signed APP to AppGallery Connect
+        env:
+          HUAWEI_CLIENT_ID: ${{ secrets.HUAWEI_CLIENT_ID }}
+          HUAWEI_CLIENT_SECRET: ${{ secrets.HUAWEI_CLIENT_SECRET }}
+          OHOS_APP_ID: ${{ secrets.OHOS_APP_ID }}
+        run: |
+          shopt -s nullglob
+          packages=("$RUNNER_TEMP"/appgallery/electerm-harmony-arm64-*.app)
+          if [[ ${#packages[@]} != 1 ]]; then
+            echo "Expected one signed APP from the completed build, found ${#packages[@]}."
+            exit 1
+          fi
+          node scripts/upload-appgallery.mjs "${packages[0]}"
