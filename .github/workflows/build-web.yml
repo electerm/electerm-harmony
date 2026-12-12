@@ -4,7 +4,7 @@ name: Build HarmonyOS Web APP (ArkWeb + on-device Node.js)
 #   ArkWeb (Web component) + our shared libnode.so running the electerm-web
 #   backend as a native child process (childProcessManager.startNativeChildProcess).
 #
-# Triggers on dev2 pushes. Uploads the signed .app as an artifact.
+# Release branch builds also attach the signed .app to AppGallery Connect.
 
 on:
   push:
@@ -266,6 +266,15 @@ jobs:
           name: ${{ steps.find_app.outputs.artifact_name }}
           path: ${{ steps.find_app.outputs.app_path }}
           retention-days: 30
+
+      - name: Upload signed APP to AppGallery Connect
+        if: github.ref == 'refs/heads/build'
+        env:
+          APP_PATH: ${{ steps.find_app.outputs.app_path }}
+          HUAWEI_CLIENT_ID: ${{ secrets.HUAWEI_CLIENT_ID }}
+          HUAWEI_CLIENT_SECRET: ${{ secrets.HUAWEI_CLIENT_SECRET }}
+          OHOS_APP_ID: ${{ secrets.OHOS_APP_ID }}
+        run: node scripts/upload-appgallery.mjs "$APP_PATH"
 
       # ── Summary ──────────────────────────────────────────────────────────
       - name: Build summary
