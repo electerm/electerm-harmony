@@ -10,6 +10,7 @@
  *     │                    imports app.bundle.mjs
  *     ├── app.bundle.mjs   esbuild-bundled electerm backend (pure node,
  *     │                    no electron APIs)
+ *     ├── node_modules/    synchronous file transfer modules
  *     ├── package.json     read by runtime-constants.js via process.cwd()
  *     └── dist/assets/     vite-built frontend, static assets, and the
  *                          precompiled homepage (index.html)
@@ -225,6 +226,16 @@ async function bundleBackend () {
     plugins: [nativeNodePlugin],
     // keep node built-ins external; everything else is bundled
     logLevel: 'info'
+  })
+
+  // Protocol detection needs a synchronous first read. These createRequire()
+  // calls resolve at runtime, outside the ESM graph, including on direct builds.
+  await esbuild.build({
+    entryPoints: { 'zmodem2/index': 'zmodem2', 'trzsz2/index': 'trzsz2' },
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outdir: path.resolve(OUT_DIR, 'node_modules')
   })
 }
 
