@@ -1,6 +1,7 @@
-@-moz-document url-prefix()
-  .tabs-inner
-    overflow-x hidden !important
+// The tab bar leaves horizontal gestures and Shift+wheel to the browser.
+// Hide the scrollbar in Firefox without disabling native scrolling.
+.tabs-inner
+  scrollbar-width none
 
 // Fix custom modal not rendering content on Android WebView.
 //
@@ -34,3 +35,49 @@ body .custom-modal-container
 
 body .custom-modal-content
   position relative
+
+// Leave rename inputs and the terminal's own text selection alone.
+.sftp-wrap .sftp-table-content .sftp-item[data-id]
+  &
+  *
+    -webkit-touch-callout none
+    -webkit-user-select none
+    user-select none
+  &.sftp-touch-held
+    opacity .7
+  &.sftp-touch-held
+  &.sftp-touch-target
+    outline 2px solid var(--primary)
+    outline-offset -2px
+  &.sftp-touch-target
+    .sftp-file-prop
+      background var(--primary)
+      color var(--primary-contrast)
+
+@media (pointer: coarse)
+  .sftp-wrap .sftp-table-content .sftp-item[data-id]
+    &
+    *
+      -webkit-user-drag none
+
+// A WebView can leave :hover on a row the finger passed over.
+@media (hover: none)
+  .sftp-wrap .sftp-item[data-id]:hover:not(.selected):not(.sftp-touch-target) .sftp-file-prop
+    background var(--main)
+    color var(--text)
+
+.sftp-touch-preview
+  position fixed
+  top 0
+  left 0
+  z-index 10000
+  pointer-events none
+  padding 5px 10px
+  max-width 45vw
+  overflow hidden
+  white-space nowrap
+  text-overflow ellipsis
+  border-radius 5px
+  background var(--primary)
+  color var(--primary-contrast)
+  box-shadow 0 2px 8px rgba(0,0,0,.35)

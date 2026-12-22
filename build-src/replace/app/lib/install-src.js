@@ -19,4 +19,5 @@ const archMap = {
 const arch = os.arch()
 const installSrc = 'electerm-harmony-' + (archMap[arch] || 'arm64')
 
+export const isMobileApp = true
 export default installSrc
