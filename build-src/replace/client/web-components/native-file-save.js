@@ -305,9 +305,7 @@ export function installDownloadFromBrowserHook () {
   window.et.saveTextNative = saveTextNative
   window.et.downloadDiag = downloadDiag
   window.et.canSaveNative = canSaveNative
-  // Log the download chain state once at startup so `hdc hilog` /
-  // remote-inspector captures it without manual repro steps.
-  try {
-    downloadDiag()
-  } catch (e) {}
+  // getVersion() crosses the synchronous ArkWeb bridge. Keep diagnostics
+  // available on demand without blocking production startup.
+  if (window.et.isDev) downloadDiag()
 }

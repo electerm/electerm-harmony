@@ -1,6 +1,4 @@
-import './sftp-touch.js'
 import * as path from './path.js'
-import { installDownloadFromBrowserHook } from './native-file-save.js'
 import { installWindowChromeSync } from './window-chrome.js'
 
 const {
@@ -169,7 +167,16 @@ window.pre = {
     }
   },
   runSync,
-  runGlobalAsync,
+  runGlobalAsync (func, ...args) {
+    // The web backend only returns a desktop placeholder and ignores window
+    // sizes. Don't wait for two worker/socket calls on each keyboard resize.
+    if (func === 'getScreenSize') {
+      const { width, height } = window.screen
+      return Promise.resolve({ width, height })
+    }
+    if (func === 'setWindowSize') return Promise.resolve(1)
+    return runGlobalAsync(func, ...args)
+  },
   versions: {}
 }
 
@@ -263,13 +270,6 @@ function require (name) {
 require.resolve = name => name
 
 window.require = require
-
-// ArkWeb has no handling for blob: URLs / `<a download>`, so the stock
-// "download from browser" flow silently does nothing there. Install a native
-// saver (public Download directory via window.harmonyNative, with blob-anchor
-// fallback on plain web) — sftp/file-item.jsx calls it through
-// `window.et.downloadFromBrowser(path)`.
-installDownloadFromBrowserHook()
 
 // HarmonyOS only: keep the status-bar / gesture-bar strips painted with the
 // *theme's* --main-dark / --text instead of the system light/dark default. The native

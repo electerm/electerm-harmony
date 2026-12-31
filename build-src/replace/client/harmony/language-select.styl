@@ -41,7 +41,8 @@
   transition all 0.15s ease
   outline none
 
-  &:hover
+  &:enabled:hover
+  &[aria-pressed="true"]
     color #fff
     background #08c
     border-color #08c

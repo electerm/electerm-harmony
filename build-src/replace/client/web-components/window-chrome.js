@@ -132,7 +132,7 @@ function resolveViaEngine (value) {
     if (!probe.style.color) return ''
     const host = document.body || document.documentElement
     host.appendChild(probe)
-    const computed = getComputedStyle(probe).color
+    const computed = window.getComputedStyle(probe).color
     host.removeChild(probe)
     return computed || ''
   } catch (e) {
@@ -158,7 +158,7 @@ export function toArgb (value) {
 function currentChromeColors () {
   let style
   try {
-    style = getComputedStyle(document.documentElement)
+    style = window.getComputedStyle(document.documentElement)
   } catch (e) {
     return null
   }
@@ -203,21 +203,32 @@ function scheduleApply () {
  * watched too because some theme paths set variables there directly.
  */
 function installObservers (styleElement) {
-  const observer = new MutationObserver(scheduleApply)
+  const observer = new window.MutationObserver(scheduleApply)
   observer.observe(styleElement, {
     childList: true,
     characterData: true,
     subtree: true
   })
-  try {
-    const rootObserver = new MutationObserver(scheduleApply)
-    rootObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['style', 'class']
-    })
-  } catch (e) {
-    // documentElement not available yet — the #theme-css observer still works
-  }
+  // The terminal shortcut bar writes its keyboard offset to :root during
+  // each keyboard animation. Read inline declarations only, so it doesn't
+  // force a full computed style refresh for unchanged system bar colors.
+  const root = document.documentElement
+  const inlineColors = () => [
+    root.style.getPropertyValue(BACKGROUND_VAR),
+    root.style.getPropertyValue(FOREGROUND_VAR)
+  ].join('|')
+  let lastInline = inlineColors()
+  const rootObserver = new window.MutationObserver(records => {
+    const next = inlineColors()
+    if (next !== lastInline || records.some(record => record.attributeName === 'class')) {
+      lastInline = next
+      scheduleApply()
+    }
+  })
+  rootObserver.observe(root, {
+    attributes: true,
+    attributeFilter: ['style', 'class']
+  })
 }
 
 /**
@@ -237,7 +248,7 @@ export function installWindowChromeSync () {
     const styleElement = document.getElementById(THEME_STYLE_ID)
     if (styleElement) {
       installObservers(styleElement)
-      apply()
+      if (waited) apply()
       return
     }
     waited += STYLE_WAIT_INTERVAL

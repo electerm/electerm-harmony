@@ -148,6 +148,22 @@ The build produces:
   time (`build-src/bin/gen-index-html.js`). The server serves it as a static
   file; nothing renders a template on the device.
 
+To include unpublished Electerm changes from a sibling checkout, use
+`ELECTERM_CLIENT_DIR=../electerm/src/client ./scripts/prepare-web.sh`.
+This refreshes the Harmony overlays and applies viewer hooks to an isolated
+copy of the client in `src/client/electerm-react-local`. For subsequent changes
+to the shared client alone, use
+`ELECTERM_CLIENT_DIR=../electerm/src/client npm run build:web`. Without the
+variable, builds use the pinned npm package.
+
+Run `node --test test/mobile-bridge.test.js` to check keyboard resizing, theme
+updates and touch transfers. The same environment variable selects the client
+for the transfer tests. For the 250 ms interaction budget, measure on a device
+with a release build. Record first and repeat taps separately for Settings,
+General, New bookmark, input focus, Advanced, Terminal Info and transfer
+history. Check for usable controls after the tap, including during keyboard
+opening and dismissal. A loading indicator alone does not count.
+
 ### Step 5 — Build and sign the HarmonyOS app
 
 ```bash
