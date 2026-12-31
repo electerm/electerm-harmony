@@ -1,4 +1,5 @@
 import { createTransferProps } from '../electerm-react/components/sftp/transfer-common.js'
+import { getDropTargetPath } from '../electerm-react/components/sftp/drop-target-path.js'
 
 // A swipe scrolls. After the row lifts, release for its menu or slide to
 // a destination. WebViews do not reliably produce HTML drag/drop events.
@@ -54,12 +55,21 @@ function destination ({ clientX, clientY }) {
   const row = document.elementFromPoint(clientX, clientY)?.closest(rowSelector)
   if (!row || row.closest('.sftp-wrap') !== press.row.closest('.sftp-wrap')) return
   const dest = fileRef(row)
-  if (!dest || dest.file.isEditing) return
+  if (!dest?.props.tab || dest.file.isEditing) return
   // A same-pane drop moves into a folder. Across panes a file or blank
   // row means the open directory, just like a desktop drop.
   if (row.dataset.type === press.row.dataset.type &&
     (!dest.file.isDirectory || dest.file.isEmpty || press.files.some(f => f.id === dest.file.id))) return
-  return row
+  // A blank row can survive navigation to a sibling directory. Capture
+  // the effective path as well as the element, using the renderer's rules.
+  const { type } = dest.file
+  const path = getDropTargetPath(dest.file, dest.props[type + 'Path'], false)
+  if (path) return { row, type, tabId: dest.props.tab.id, path }
+}
+
+function sameDestination (last, current) {
+  return last && current && last.row === current.row && last.type === current.type &&
+    last.tabId === current.tabId && last.path === current.path
 }
 
 function move (event) {
@@ -89,10 +99,10 @@ function move (event) {
     document.body.appendChild(preview)
     press.preview = preview
   }
-  // Touch events can outpace painting. Hit-test just once per frame,
-  // before writing the new preview position and target highlight.
+  // Capture the actual row before a directory refresh can put a different
+  // folder under this point. Batch only the DOM writes into the next frame.
   const { clientX, clientY } = touch
-  press.last = { clientX, clientY }
+  press.last = { clientX, clientY, target: destination(touch) }
   if (press.frame === undefined) press.frame = window.requestAnimationFrame(paintDrag)
 }
 
@@ -100,7 +110,7 @@ function paintDrag () {
   press.frame = undefined
   if (!press.row.isConnected) return cancel()
   const { clientX, clientY } = press.last
-  const target = destination(press.last)
+  const target = press.last.target?.row
   press.preview.style.transform = `translate(${clientX}px, ${clientY}px) translate(-50%, -150%)`
   if (target !== press.target) {
     press.target?.classList.remove('sftp-touch-target')
@@ -118,8 +128,8 @@ function end (event) {
   event.preventDefault()
   // A release may arrive before the last move was painted. Still require
   // that the move and the release point at the same destination.
-  const target = press.frame === undefined ? press.target : destination(press.last)
-  const drop = target && target === destination(touch) && fileRef(target)
+  const target = press.last?.target
+  const drop = target && sameDestination(target, destination(touch)) && fileRef(target.row)
   const menu = !files && !moved(touch)
   cancel()
   if (drop) {

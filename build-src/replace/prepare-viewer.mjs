@@ -1,3 +1,5 @@
+// Match the .env used by the web build when selecting a local renderer.
+import 'dotenv/config'
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 

@@ -1,3 +1,4 @@
+import 'dotenv/config'
 import test, { before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
@@ -33,7 +34,7 @@ before(async () => {
   const hook = registerHooks({
     resolve (id, context, next) {
       if (id === './path.js') return next('node:path', context)
-      if (id === '../electerm-react/components/sftp/transfer-common.js') return next(sftpModule('transfer-common.js'), context)
+      if (id.startsWith('../electerm-react/components/sftp/')) return next(sftpModule(id.split('/').pop()), context)
       // The title component uses JSX. Keep the actual transfer and routing logic.
       if (id === '../../common/create-title') return next('data:text/javascript,export default tab => tab.title', context)
       return next(id, context)
@@ -101,7 +102,6 @@ test('keyboard offsets skip style recalculation while theme changes repaint the 
 test('SFTP drags paint the latest move per frame and release safely between frames', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const drops = []
-  const hits = []
   const preview = { style: {}, remove () {} }
   const tab = { id: 'ssh-1', type: 'ssh', host: 'server', title: 'first session' }
   bridge.filesRef = new Map()
@@ -126,13 +126,11 @@ test('SFTP drags paint the latest move per frame and release safely between fram
   const source = row('source')
   const a = row('a')
   const b = row('b')
+  let firstFolder = a
   globalThis.document = {
     body: { appendChild () {} },
     createElement: () => preview,
-    elementFromPoint (x) {
-      hits.push(x)
-      return x < 50 ? a : b
-    }
+    elementFromPoint: x => x < 50 ? firstFolder : b
   }
   function touch (name, x) {
     const point = { clientX: x, clientY: 0, identifier: 1 }
@@ -149,10 +147,9 @@ test('SFTP drags paint the latest move per frame and release safely between fram
   touch('touchmove', 20)
   touch('touchmove', 30)
   assert.equal(frames.size, 1)
-  assert.deepEqual(hits, [])
+  assert.equal(preview.style.transform, undefined)
   frames.get(0)()
   frames.clear()
-  assert.deepEqual(hits, [30])
   assert.match(preview.style.transform, /30px/)
   touch('touchmove', 70)
   touch('touchend', 70)
@@ -179,6 +176,37 @@ test('SFTP drags paint the latest move per frame and release safely between fram
   assert.equal(drops.length, 1)
   assert.equal(frames.size, 0)
 
+  // A refreshed pane can put another folder under the same coordinates.
+  // Neither a pending frame nor one painted after the refresh may retarget it.
+  for (const paint of [false, true]) {
+    firstFolder = a
+    touch('touchstart', 0)
+    t.mock.timers.tick(400)
+    touch('touchmove', 20)
+    firstFolder = b
+    if (paint) {
+      frames.get(0)()
+      frames.clear()
+    }
+    touch('touchend', 20)
+    assert.equal(drops.length, 1)
+    assert.equal(frames.size, 0)
+  }
+  // The virtual blank row is reused between sibling directories.
+  const blank = row('blank')
+  blank.dataset.type = 'local'
+  const pane = bridge.filesRef.get('blank')
+  Object.assign(pane.file, { type: 'local', name: '', isEmpty: true })
+  pane.props.localPath = '/a/one'
+  firstFolder = blank
+  touch('touchstart', 0)
+  t.mock.timers.tick(400)
+  touch('touchmove', 20)
+  pane.props.localPath = '/a/two'
+  touch('touchend', 20)
+  assert.equal(drops.length, 1)
+  firstFolder = a
+
   const ref = bridge.filesRef.get('source')
   ref.isSelected = () => true
   ref.props.getSelectedFiles = () => [ref.file, bridge.filesRef.get('a').file]
@@ -189,4 +217,11 @@ test('SFTP drags paint the latest move per frame and release safely between fram
   assert.deepEqual(drops[1].files.map(file => file.id), ['source', 'a'])
   assert.deepEqual(dropRoute(drops[1].files, 'remote', tab, [tab]), { tab })
   assert.equal(ref.file.tabId, undefined)
+
+  firstFolder = blank
+  touch('touchstart', 0)
+  t.mock.timers.tick(400)
+  touch('touchmove', 20)
+  touch('touchend', 20)
+  assert.equal(drops[2].id, 'blank')
 })
