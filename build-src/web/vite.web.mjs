@@ -7,9 +7,9 @@
 // emits ~250 chunks, 138 of which the first screen pulls in — that alone
 // measured ~2.2 s of launch time on the Android sibling.
 //
-// `output.codeSplitting: false` (a rolldown OutputOptions field — NOT
-// build.codeSplitting, which Vite silently ignores) inlines every dynamic
-// import into its entry, so the app boots from 3 files instead of 250.
+// Keep the renderer and worker self-contained. The small bootstrap entry
+// has one optional import for Electerm Remote. Load that only on connect,
+// keeping startup at three scripts.
 //
 // `codeSplitting: false` rejects multiple inputs, so the build runs once per
 // entry (see build-src/web/build.mjs) and the per-entry CSS is concatenated.
@@ -43,6 +43,9 @@ export function createConfig (name, outDir) {
     },
     resolve: {
       alias: {
+        ...(process.env.ELECTERM_CLIENT_DIR && {
+          '../electerm-react': resolve(cwd, 'src/client/electerm-react-local')
+        }),
         'ironrdp-wasm': resolve(cwd, 'node_modules/ironrdp-wasm/pkg/rdp_client.js'),
         '@novnc/novnc/core/rfb': resolve(cwd, 'node_modules/@novnc/novnc/core/rfb.js'),
         // @xterm/addon-ligatures pulls in lru-cache which touches
@@ -66,8 +69,7 @@ export function createConfig (name, outDir) {
         input: { [name]: ENTRIES[name] },
         output: {
           format: 'esm',
-          // Inline every dynamic import into this entry: no chunk requests.
-          codeSplitting: false,
+          codeSplitting: name === 'basic',
           entryFileNames: `js/[name]-${version}.js`,
           chunkFileNames: `chunk/[name]-${version}-[hash].js`,
           assetFileNames: chunkInfo => {

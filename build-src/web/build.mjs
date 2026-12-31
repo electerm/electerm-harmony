@@ -91,10 +91,8 @@ function rmrfMaybe (dir) {
 // --------------------------------------------------------------------------
 // 1. Frontend (vite)
 // --------------------------------------------------------------------------
-// The frontend is built once per entry with every dynamic import inlined
-// (see vite.web.mjs): on the device each asset is an HTTP round trip through
-// the single-threaded node server, so ~250 chunks cost seconds of launch time.
-// 3 files cost ~0.
+// Build once per entry to keep launch to three scripts. Only the optional
+// remote viewer dependency is loaded separately (see vite.web.mjs).
 const VITE_TMP = path.resolve(__dirname, '.gen', 'vite')
 
 async function runVite () {

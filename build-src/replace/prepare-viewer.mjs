@@ -1,8 +1,11 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+// Match the .env used by the web build when selecting a local renderer.
+import 'dotenv/config'
+import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 // The native and web builds have separate Vite configs. Apply Electerm Web's
 // viewer hooks once when installing the shared renderer, before either build.
-// Always start from the published files so repeated installs are idempotent.
+// Apply hooks to a copy, never to the source renderer.
 const changes = [
   ['bookmark-form/config/electerm-remote.js', ['desktopOnly: true', 'desktopOnly: false']],
   // An external invitation is invisible to the synchronous in-app cache.
@@ -27,8 +30,23 @@ const changes = [
   ['vnc/vnc-session.jsx', ["from './clipboard-sync.js'", "from '../../../web-components/vnc-clipboard.js'"]]
 ]
 
-for (const [file, [anchor, replacement]] of changes) {
-  const source = readFileSync(`node_modules/@electerm/electerm-react/client/components/${file}`, 'utf8')
-  if (source.split(anchor).length !== 2) throw new Error(`Electerm Web hook did not match ${file}`)
-  writeFileSync(`src/client/electerm-react/components/${file}`, source.replace(anchor, replacement))
+function prepareViewer (sourceDir, target) {
+  for (const [file, [anchor, replacement]] of changes) {
+    const source = readFileSync(`${sourceDir}/components/${file}`, 'utf8')
+    if (source.split(anchor).length !== 2) throw new Error(`Electerm Web hook did not match ${file}`)
+    writeFileSync(`${target}/components/${file}`, source.replace(anchor, replacement))
+  }
+}
+
+prepareViewer('node_modules/@electerm/electerm-react/client', 'src/client/electerm-react')
+
+const local = process.env.ELECTERM_CLIENT_DIR
+if (local) {
+  // Keep local web builds separate from the pinned client used by CI and dev.
+  const sourceDir = resolve(local)
+  const target = resolve('src/client/electerm-react-local')
+  if (sourceDir === target) throw new Error('ELECTERM_CLIENT_DIR must point to the Electerm source tree')
+  rmSync(target, { recursive: true, force: true })
+  cpSync(sourceDir, target, { recursive: true })
+  prepareViewer(sourceDir, target)
 }
