@@ -2,6 +2,7 @@ import 'dotenv/config'
 import test, { before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
+import { isMobileClient } from '@electerm/electerm-react/client/common/mobile-client.js'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { installWindowChromeSync } from '../build-src/replace/client/web-components/window-chrome.js'
@@ -33,6 +34,8 @@ before(async () => {
   // tracked Harmony overlay directly, without requiring a generated src/.
   const hook = registerHooks({
     resolve (id, context, next) {
+      if (id === '../common/runtime-constants.js') return next('data:text/javascript,export const packInfo = {}, extIconPath = ""', context)
+      if (id === '../common/fs-functions.js') return next('data:text/javascript,export default []', context)
       if (id === './path.js') return next('node:path', context)
       if (id.startsWith('../electerm-react/components/sftp/')) return next(sftpModule(id.split('/').pop()), context)
       // The title component uses JSX. Keep the actual transfer and routing logic.
@@ -41,6 +44,8 @@ before(async () => {
     }
   })
   try {
+    const { buildViewData } = await import('../build-src/replace/app/lib/view-data.js')
+    bridge.et = buildViewData()._global
     await import('../build-src/replace/client/web-components/web-pre.js')
     await import('../build-src/replace/client/web-components/sftp-touch.js')
   } finally {
@@ -51,6 +56,20 @@ before(async () => {
 after(() => {
   delete globalThis.window
   delete globalThis.document
+})
+
+test('the app shell leaves input detection to the renderer', t => {
+  bridge.store = { isMobile: false, isTouchDevice: false }
+  t.after(() => {
+    delete bridge.store
+    delete bridge.matchMedia
+  })
+  assert.equal(bridge.et.isTouchDevice, undefined)
+  bridge.matchMedia = () => ({ matches: false })
+  assert.equal(isMobileClient(), false)
+  bridge.matchMedia = query => ({ matches: query === '(pointer: coarse)' })
+  assert.equal(isMobileClient(), true)
+  assert.equal(bridge.store.isTouchDevice, false)
 })
 
 test('keyboard resizes and rotation need no backend calls', async () => {

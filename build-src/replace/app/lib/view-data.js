@@ -64,8 +64,8 @@ export function buildViewData (opts = {}) {
     siteName: opts.siteName || packInfo.name,
     defaultAIPreset,
     fsFunctions,
+    // The same build can run with a mouse or touch. Let the renderer detect input.
     isWebApp: true,
-    isMobileApp: true,
     disableUpgradeCheck: true,
     versionFile: 'version-android.html',
     downloadUpgradeFromBrowser: true,
