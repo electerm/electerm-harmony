@@ -30,6 +30,7 @@
  *     install dir is read-only), so nothing about it is baked here.
  */
 import { build as viteBuild } from 'vite'
+import { withLocalClient } from '../../src/mobile/renderer.js'
 import { createConfig, entryNames } from './vite.web.mjs'
 import * as esbuild from 'esbuild'
 import fs from 'node:fs'
@@ -98,13 +99,16 @@ const VITE_TMP = path.resolve(__dirname, '.gen', 'vite')
 async function runVite () {
   console.log('[web] building frontend (vite)…')
   rmrfMaybe(VITE_TMP)
-  for (const name of entryNames) {
-    const outDir = path.resolve(VITE_TMP, name, 'assets')
-    await viteBuild({
-      ...createConfig(name, outDir),
-      logLevel: 'warn'
-    })
-  }
+
+  await withLocalClient('build-src/replace/client/electerm-react', async clientDir => {
+    for (const name of entryNames) {
+      const outDir = path.resolve(VITE_TMP, name, 'assets')
+      await viteBuild({
+        ...createConfig(name, outDir, clientDir),
+        logLevel: 'warn'
+      })
+    }
+  })
 
   // Assemble dist/assets from the per-entry outputs.
   const assets = path.resolve(OUT_DIR, 'dist', 'assets')
@@ -205,6 +209,8 @@ async function bundleBackend () {
     // Native modules that cannot be built for HarmonyOS. Kept external so
     // esbuild never resolves them; guarded imports fall back at runtime.
     external: [
+      // Only the WebView loads the OPAQUE WASM in embedded builds.
+      '@serenity-kit/opaque',
       'node-pty',
       'serialport',
       'node-bash',

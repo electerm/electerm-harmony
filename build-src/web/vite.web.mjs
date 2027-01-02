@@ -14,6 +14,7 @@
 // `codeSplitting: false` rejects multiple inputs, so the build runs once per
 // entry (see build-src/web/build.mjs) and the per-entry CSS is concatenated.
 import { defineConfig } from 'vite'
+import { mobileRenderer } from '../../src/mobile/renderer.js'
 import react from '@vitejs/plugin-react'
 import { resolve } from 'path'
 import { cwd, version } from '../vite/common.js'
@@ -23,17 +24,18 @@ import def from '../vite/def.js'
 // `js/electerm-<version>.js` itself (see loadScript), and the worker is spawned
 // from `js/worker-<version>.js` — all three must stay separate files.
 const ENTRIES = {
-  electerm: resolve(cwd, 'src/client/entry-web/electerm.jsx'),
-  basic: resolve(cwd, 'src/client/entry-web/basic.js'),
-  worker: resolve(cwd, 'src/client/entry-web/worker.js')
+  electerm: resolve(cwd, 'src/client/entry-web/electerm.tsx'),
+  basic: resolve(cwd, 'src/client/entry-web/basic.ts'),
+  worker: resolve(cwd, 'src/client/entry-web/worker.ts')
 }
 
 // Keep this order: it decides how the per-entry CSS files are concatenated.
 export const entryNames = ['electerm', 'basic', 'worker']
 
-export function createConfig (name, outDir) {
+export function createConfig (name, outDir, clientDir) {
   return defineConfig({
     plugins: [
+      ...mobileRenderer(clientDir),
       react({ include: /\.(mdx|js|jsx|ts|tsx|mjs)$/ })
     ],
     define: def,
@@ -43,9 +45,7 @@ export function createConfig (name, outDir) {
     },
     resolve: {
       alias: {
-        ...(process.env.ELECTERM_CLIENT_DIR && {
-          '../electerm-react': resolve(cwd, 'src/client/electerm-react-local')
-        }),
+        ...(clientDir && { '../electerm-react': clientDir }),
         'ironrdp-wasm': resolve(cwd, 'node_modules/ironrdp-wasm/pkg/rdp_client.js'),
         '@novnc/novnc/core/rfb': resolve(cwd, 'node_modules/@novnc/novnc/core/rfb.js'),
         // @xterm/addon-ligatures pulls in lru-cache which touches

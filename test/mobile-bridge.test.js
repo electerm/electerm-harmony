@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module'
 import { isMobileClient } from '@electerm/electerm-react/client/common/mobile-client.js'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { installWindowChromeSync } from '../build-src/replace/client/web-components/window-chrome.js'
+import { installWindowChromeSync } from '../src/client/web-components/window-chrome.ts'
 
 const client = process.env.ELECTERM_CLIENT_DIR || 'node_modules/@electerm/electerm-react/client'
 const sftpModule = file => pathToFileURL(resolve(client, 'components/sftp', file)).href
@@ -13,7 +13,10 @@ const { dropRoute } = await import(sftpModule('drop-route.js'))
 const events = new Map()
 const frames = new Map()
 const calls = []
+let installDownloads
 const bridge = {
+  setTimeout,
+  clearTimeout,
   et: {},
   api: { runGlobalAsync: async (...args) => calls.push(args) },
   open () {},
@@ -30,13 +33,15 @@ const bridge = {
 
 before(async () => {
   globalThis.window = bridge
-  // path.js is supplied by the downloaded electerm-web tree. Exercise the
-  // tracked Harmony overlay directly, without requiring a generated src/.
+  // Exercise the staged mobile preload, stubbing renderer-only imports.
   const hook = registerHooks({
     resolve (id, context, next) {
       if (id === '../common/runtime-constants.js') return next('data:text/javascript,export const packInfo = {}, extIconPath = ""', context)
       if (id === '../common/fs-functions.js') return next('data:text/javascript,export default []', context)
-      if (id === './path.js') return next('node:path', context)
+      if (id === './path.ts') return next('node:path', context)
+      if (id === '../electerm-react/components/common/message.jsx') {
+        return next('data:text/javascript,export default { success(text) { window.toast = text } }', context)
+      }
       if (id.startsWith('../electerm-react/components/sftp/')) return next(sftpModule(id.split('/').pop()), context)
       // The title component uses JSX. Keep the actual transfer and routing logic.
       if (id === '../../common/create-title') return next('data:text/javascript,export default tab => tab.title', context)
@@ -44,10 +49,12 @@ before(async () => {
     }
   })
   try {
-    const { buildViewData } = await import('../build-src/replace/app/lib/view-data.js')
+    const { buildViewData } = await import('../src/app/lib/view-data.js')
     bridge.et = buildViewData()._global
-    await import('../build-src/replace/client/web-components/web-pre.js')
-    await import('../build-src/replace/client/web-components/sftp-touch.js')
+    await import('../src/client/web-components/web-pre.ts')
+    await import('../src/client/web-components/sftp-touch.js')
+    const saver = await import('../src/client/web-components/native-file-save.ts')
+    installDownloads = saver.installDownloadFromBrowserHook
   } finally {
     hook.deregister()
   }
@@ -55,6 +62,8 @@ before(async () => {
 
 after(() => {
   delete globalThis.window
+  delete globalThis.getComputedStyle
+  delete globalThis.MutationObserver
   delete globalThis.document
 })
 
@@ -94,11 +103,11 @@ test('keyboard offsets skip style recalculation while theme changes repaint the 
   let reads = 0
   globalThis.document = { documentElement: root, getElementById: () => theme }
   bridge.harmonyNative = { setWindowChrome: (...args) => paints.push(args) }
-  bridge.getComputedStyle = () => {
+  globalThis.getComputedStyle = () => {
     reads++
     return style
   }
-  bridge.MutationObserver = class {
+  globalThis.MutationObserver = class {
     constructor (callback) { this.callback = callback }
     observe (element) { observers.set(element, this.callback) }
   }
@@ -243,4 +252,24 @@ test('SFTP drags paint the latest move per frame and release safely between fram
   touch('touchmove', 20)
   touch('touchend', 20)
   assert.equal(drops[2].id, 'blank')
+})
+
+test('ArkWeb streams downloads and saves UTF-8 text through harmonyNative', async () => {
+  bridge.location = { href: 'http://127.0.0.1:5577/' }
+  bridge.harmonyNative = {
+    getVersion: () => '1',
+    saveUrl (url, name, id) {
+      assert.equal(url, 'http://127.0.0.1:5577/api/download?path=%2Ffile.txt')
+      bridge.__etNativeSaveResult(id, true, JSON.stringify({ location: 'saved/' + name }))
+    },
+    saveBase64 (name, data, type, id) {
+      assert.equal(type, 'text/plain')
+      assert.equal(Buffer.from(data, 'base64').toString(), '你好')
+      bridge.__etNativeSaveResult(id, true, JSON.stringify({ location: 'saved/' + name }))
+    }
+  }
+  installDownloads()
+  assert.equal(await bridge.et.downloadFromBrowser('/file.txt'), 'saved/file.txt')
+  assert.match(bridge.toast, /file\.txt/)
+  assert.equal(await bridge.et.saveTextNative('hello.txt', '你好'), 'saved/hello.txt')
 })
