@@ -6,7 +6,7 @@ import './language-select.styl'
 
 const STORAGE_KEY = 'locale'
 
-export default function LanguageSelect ({ children }) {
+export default function LanguageSelect ({ children }: React.PropsWithChildren) {
   const [selected, setSelected] = useState(() => !!window.localStorage.getItem(STORAGE_KEY))
   const [pending, setPending] = useState('')
 
@@ -14,7 +14,7 @@ export default function LanguageSelect ({ children }) {
     if (!selected) dismissLoading()
   }, [selected])
 
-  const choose = async langId => {
+  const choose = async (langId: string) => {
     if (pending) return
     setPending(langId)
     try {
